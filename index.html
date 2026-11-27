@@ -1,0 +1,353 @@
+<meta name='viewport' content='width=device-width, initial-scale=1'/><!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>NEET PG Radiodiagnosis Tracker</title>
+  <link rel="manifest" href="manifest.json" />
+  <style>
+    :root {
+      --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --muted: #94a3b8;
+      --accent: #38bdf8; --green: #22c55e; --amber: #f59e0b; --red: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; max-width: 640px; margin-inline: auto; }
+    h1 { font-size: 1.3rem; margin: 0 0 4px; }
+    .sub { color: var(--muted); font-size: 0.85rem; margin-bottom: 16px; }
+    .card { background: var(--card); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .stat-label { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .stat-val { font-size: 1.55rem; font-weight: 700; margin-top: 4px; }
+    .stat-sub { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+    .pie-wrap { display: flex; align-items: center; gap: 18px; }
+    .pie {
+      width: 112px; height: 112px; border-radius: 50%; flex-shrink: 0;
+      background: conic-gradient(var(--green) 0deg, #334155 0deg);
+      display: grid; place-items: center;
+    }
+    .pie-inner {
+      width: 78px; height: 78px; border-radius: 50%; background: var(--card);
+      display: grid; place-items: center; font-weight: 700; font-size: 1.05rem;
+    }
+    input, button {
+      width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid #334155;
+      background: #0f172a; color: var(--text); font-size: 1rem; margin-top: 6px;
+    }
+    button { background: var(--accent); color: #0f172a; font-weight: 700; border: none; cursor: pointer; margin-top: 10px; }
+    button.secondary { background: #334155; color: var(--text); }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin-top: 10px; }
+    .row { display: flex; gap: 10px; }
+    .row > div { flex: 1; }
+    .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; background: #334155; }
+    .hidden { display: none; }
+    .log-item { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #334155; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <!-- LOGIN VIEW -->
+  <div id="auth-view" class="card">
+    <h1>NEET PG 20K Sync</h1>
+    <p class="sub">Sign in once on your phone and tablet to sync progress.</p>
+    <label>Email</label>
+    <input id="email" type="email" placeholder="you@example.com" />
+    <label>Password</label>
+    <input id="password" type="password" placeholder="••••••••" />
+    <button id="login-btn">Sign In</button>
+    <p id="auth-err" class="stat-sub" style="color:var(--red); margin-top:8px;"></p>
+  </div>
+
+  <!-- MAIN APP VIEW -->
+  <div id="app-view" class="hidden">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <div>
+        <h1>Radiodiagnosis Mission</h1>
+        <div class="sub" id="days-left-label">Loading sync...</div>
+      </div>
+      <span class="badge" id="sync-status">Synced</span>
+    </div>
+
+    <!-- PIE CHART & COMPLETION -->
+    <div class="card pie-wrap">
+      <div class="pie" id="pie-chart"><div class="pie-inner" id="pie-pct">0%</div></div>
+      <div>
+        <div class="stat-label">Effective Retained Pool</div>
+        <div class="stat-val" id="retained-val">0 / 20,000</div>
+        <div class="stat-sub" id="raw-solved-sub">Raw solved: 0 | Lost to forgetting: 0</div>
+      </div>
+    </div>
+
+    <!-- KEY METRICS -->
+    <div class="grid">
+      <div class="card">
+        <div class="stat-label">Daily Target</div>
+        <div class="stat-val" style="color:var(--accent);" id="daily-req">0</div>
+        <div class="stat-sub" id="today-done-sub">Done today: 0</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">Projected Rank</div>
+        <div class="stat-val" id="proj-rank">--</div>
+        <div class="stat-sub" id="pace-sub">Goal: &lt; 1,000</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">Current Streak</div>
+        <div class="stat-val" style="color:var(--amber);" id="streak-val">0 days</div>
+        <div class="stat-sub">Solve daily to protect pool</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">Daily Decay</div>
+        <div class="stat-val" style="color:var(--red);" id="decay-loss">-0 Qs</div>
+        <div class="stat-sub" id="forget-rate-sub">Rate: 1.0% / day</div>
+      </div>
+    </div>
+
+    <!-- LOG TODAY'S QUESTIONS -->
+    <div class="card">
+      <div class="stat-label">Log Solved Questions</div>
+      <div class="row">
+        <div>
+          <label>Date</label>
+          <input id="log-date" type="date" />
+        </div>
+        <div>
+          <label>Questions Solved</label>
+          <input id="log-count" type="number" min="0" placeholder="e.g. 100" />
+        </div>
+      </div>
+      <button id="save-log-btn">Save & Sync</button>
+    </div>
+
+    <!-- SETTINGS -->
+    <div class="card">
+      <div class="stat-label">Target & Forgetting Parameters</div>
+      <div class="row">
+        <div>
+          <label>Target Questions</label>
+          <input id="set-target" type="number" value="20000" />
+        </div>
+        <div>
+          <label>Exam Date</label>
+          <input id="set-exam" type="date" value="2027-08-01" />
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label>Daily Forgetting Rate (%)</label>
+          <input id="set-forget" type="number" step="0.1" value="1.0" />
+        </div>
+        <div>
+          <label>Target Rank</label>
+          <input id="set-rank" type="number" value="1000" />
+        </div>
+      </div>
+      <button class="secondary" id="save-settings-btn">Update Settings</button>
+    </div>
+
+    <!-- RECENT LOGS -->
+    <div class="card">
+      <div class="stat-label" style="margin-bottom:8px;">Recent Days</div>
+      <div id="recent-logs"></div>
+      <button class="secondary" id="logout-btn" style="margin-top:14px;">Sign Out</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot, enableIndexedDbPersistence } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
+
+    // PASTE YOUR FIREBASE CONFIG OBJECT BELOW:
+    const firebaseConfig = {
+      apiKey: "AIzaSyBiXD3zslp1FyHUu7-rHzBZFf_zZPkb3aU",
+      authDomain: "neet-pg-tracker-317ff.firebaseapp.com",
+      projectId: "neet-pg-tracker-317ff",
+      storageBucket: "neet-pg-tracker-317ff.firebasestorage.app",
+      messagingSenderId: "622853435666",
+      appId: "1:622853435666:web:2a0d8c2c341cfffb7a43cb"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    enableIndexedDbPersistence(db).catch(() => {});
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    const todayStr = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD local
+    document.getElementById('log-date').value = todayStr();
+
+    let state = {
+      settings: { target: 20000, examDate: '2027-08-01', forgetPct: 1.0, targetRank: 1000 },
+      logs: {} // { "2026-11-27": 85 }
+    };
+    let currentUser = null;
+
+    // Auth Handlers
+    document.getElementById('login-btn').onclick = async () => {
+      const email = document.getElementById('email').value.trim();
+      const pass = document.getElementById('password').value;
+      try {
+        await signInWithEmailAndPassword(auth, email, pass);
+      } catch (e) {
+        document.getElementById('auth-err').textContent = e.message;
+      }
+    };
+    document.getElementById('logout-btn').onclick = () => signOut(auth);
+
+    onAuthStateChanged(auth, (user) => {
+      currentUser = user;
+      document.getElementById('auth-view').classList.toggle('hidden', !!user);
+      document.getElementById('app-view').classList.toggle('hidden', !user);
+      if (user) startSync(user.uid);
+    });
+
+    function startSync(uid) {
+      const ref = doc(db, 'users', uid, 'tracker', 'main');
+      onSnapshot(ref, (snap) => {
+        if (snap.exists()) {
+          const data = snap.data();
+          state.settings = { ...state.settings, ...(data.settings || {}) };
+          state.logs = data.logs || {};
+        }
+        syncInputs();
+        render();
+        document.getElementById('sync-status').textContent = 'Synced ✓';
+      });
+    }
+
+    async function saveToCloud() {
+      if (!currentUser) return;
+      document.getElementById('sync-status').textContent = 'Syncing...';
+      const ref = doc(db, 'users', currentUser.uid, 'tracker', 'main');
+      await setDoc(ref, state, { merge: true });
+    }
+
+    document.getElementById('save-log-btn').onclick = async () => {
+      const d = document.getElementById('log-date').value;
+      const c = parseInt(document.getElementById('log-count').value, 10);
+      if (!d || isNaN(c) || c < 0) return;
+      state.logs[d] = c;
+      document.getElementById('log-count').value = '';
+      render();
+      await saveToCloud();
+    };
+
+    document.getElementById('save-settings-btn').onclick = async () => {
+      state.settings = {
+        target: Math.max(100, parseInt(document.getElementById('set-target').value, 10) || 20000),
+        examDate: document.getElementById('set-exam').value || '2027-08-01',
+        forgetPct: Math.max(0, parseFloat(document.getElementById('set-forget').value) || 0),
+        targetRank: Math.max(1, parseInt(document.getElementById('set-rank').value, 10) || 1000)
+      };
+      render();
+      await saveToCloud();
+    };
+
+    function syncInputs() {
+      document.getElementById('set-target').value = state.settings.target;
+      document.getElementById('set-exam').value = state.settings.examDate;
+      document.getElementById('set-forget').value = state.settings.forgetPct;
+      document.getElementById('set-rank').value = state.settings.targetRank;
+    }
+
+    function render() {
+      const { target, examDate, forgetPct, targetRank } = state.settings;
+      const r = forgetPct / 100;
+      const today = todayStr();
+
+      // Simulate retained questions chronologically from first logged day to today
+      const dates = Object.keys(state.logs).sort();
+      let retained = 0;
+      let rawTotal = 0;
+      if (dates.length > 0) {
+        let cursor = new Date(dates[0] + 'T00:00:00');
+        const end = new Date(today + 'T00:00:00');
+        while (cursor <= end) {
+          const ds = cursor.toLocaleDateString('en-CA');
+          const solved = state.logs[ds] || 0;
+          retained = Math.max(0, retained * (1 - r)) + solved;
+          rawTotal += solved;
+          cursor.setDate(cursor.getDate() + 1);
+        }
+      }
+
+      // Days remaining until exam
+      const msPerDay = 86400000;
+      const daysLeft = Math.max(1, Math.ceil((new Date(examDate + 'T00:00:00') - new Date(today + 'T00:00:00')) / msPerDay));
+      document.getElementById('days-left-label').textContent = `${daysLeft} days left until ${examDate}`;
+
+      // Pie chart & completion
+      const pct = Math.min(100, (retained / target) * 100);
+      const deg = (pct / 100) * 360;
+      document.getElementById('pie-chart').style.background = `conic-gradient(var(--green) ${deg}deg, #334155 ${deg}deg)`;
+      document.getElementById('pie-pct').textContent = `${pct.toFixed(1)}%`;
+      document.getElementById('retained-val').textContent = `${Math.round(retained).toLocaleString()} / ${target.toLocaleString()}`;
+      document.getElementById('raw-solved-sub').textContent = `Raw solved: ${rawTotal.toLocaleString()} | Forgotten: ${Math.max(0, Math.round(rawTotal - retained)).toLocaleString()}`;
+
+      // Daily required questions accounting for forgetting rate
+      let dailyReq = 0;
+      if (retained < target) {
+        if (r === 0) {
+          dailyReq = (target - retained) / daysLeft;
+        } else {
+          const decayFactor = Math.pow(1 - r, daysLeft);
+          dailyReq = ((target - retained * decayFactor) * r) / (1 - decayFactor);
+        }
+      }
+      document.getElementById('daily-req').textContent = `${Math.ceil(dailyReq)} Qs`;
+      document.getElementById('today-done-sub').textContent = `Done today: ${state.logs[today] || 0} Qs`;
+
+      // Daily decay loss
+      document.getElementById('decay-loss').textContent = `-${Math.round(retained * r)} Qs`;
+      document.getElementById('forget-rate-sub').textContent = `Rate: ${forgetPct}% / day`;
+
+      // Streak calculation (consecutive days with > 0 questions up to today or yesterday)
+      let streak = 0;
+      let check = new Date(today + 'T00:00:00');
+      if (!state.logs[today] || state.logs[today] <= 0) {
+        check.setDate(check.getDate() - 1);
+      }
+      while (true) {
+        const ds = check.toLocaleDateString('en-CA');
+        if (state.logs[ds] && state.logs[ds] > 0) {
+          streak++;
+          check.setDate(check.getDate() - 1);
+        } else {
+          break;
+        }
+      }
+      document.getElementById('streak-val').textContent = `${streak} day${streak === 1 ? '' : 's'}`;
+
+      // Projected Rank based on 14-day average pace extrapolated to exam day
+      let recentSum = 0;
+      for (let i = 0; i < 14; i++) {
+        const d = new Date(today + 'T00:00:00');
+        d.setDate(d.getDate() - i);
+        recentSum += state.logs[d.toLocaleDateString('en-CA')] || 0;
+      }
+      const avgPace = recentSum / 14;
+      let projectedPool = retained;
+      for (let i = 0; i < daysLeft; i++) {
+        projectedPool = projectedPool * (1 - r) + avgPace;
+      }
+      const ratio = projectedPool / target;
+      let estRank = ratio >= 1
+        ? Math.max(50, Math.round(targetRank * Math.pow(1 / ratio, 1.8)))
+        : Math.min(150000, Math.round(targetRank * Math.pow(1 / Math.max(0.05, ratio), 2.2)));
+      const rankEl = document.getElementById('proj-rank');
+      rankEl.textContent = `~${estRank.toLocaleString()}`;
+      rankEl.style.color = estRank <= targetRank ? 'var(--green)' : 'var(--amber)';
+      document.getElementById('pace-sub').textContent = `14d avg: ${Math.round(avgPace)} Qs/day`;
+
+      // Recent logs list
+      const recentHtml = dates.slice(-7).reverse().map(d =>
+        `<div class="log-item"><span>${d}</span><strong>${state.logs[d]} Qs</strong></div>`
+      ).join('');
+      document.getElementById('recent-logs').innerHTML = recentHtml || '<div class="stat-sub">No sessions logged yet.</div>';
+    }
+  </script>
+</body>
+</html>
+

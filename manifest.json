@@ -1,0 +1,15 @@
+<meta name='viewport' content='width=device-width, initial-scale=1'/>{
+  "name": "NEET PG 20K Tracker",
+  "short_name": "NEET PG 20K",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/387/387561.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
